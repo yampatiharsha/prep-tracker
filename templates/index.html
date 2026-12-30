@@ -1,0 +1,438 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f7f4">
+  <title>Placement Prep Tracker</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      color-scheme: light;
+      font-family: "DM Sans", "Segoe UI", sans-serif;
+      color: #172b35;
+      background: #f5f7f4;
+      font-synthesis: none;
+      text-rendering: optimizeLegibility;
+      --ink: #172b35;
+      --muted: #6b7b7f;
+      --line: #e5ebe8;
+      --teal: #167c72;
+      --teal-dark: #11675f;
+      --surface: rgba(255, 255, 255, 0.9);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      min-width: 320px;
+      min-height: 100vh;
+      margin: 0;
+      padding: 48px 24px 64px;
+      background:
+        radial-gradient(ellipse at 12% 0%, rgba(196, 226, 214, 0.58), transparent 34rem),
+        radial-gradient(ellipse at 100% 34%, rgba(232, 224, 201, 0.42), transparent 32rem),
+        #f5f7f4;
+      color: var(--ink);
+      font-size: 15px;
+      line-height: 1.5;
+    }
+
+    .page { width: min(100%, 980px); margin: 0 auto; }
+
+    .topline {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 48px;
+      color: #4c6667;
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+    .account { display: flex; align-items: center; gap: 12px; color: #607276; font-size: 13px; letter-spacing: 0; text-transform: none; }
+    .username { color: #879593; font-size: 11px; }
+    .logout-button { min-height: 34px; padding: 0 11px; border: 1px solid #dce8e2; background: rgba(255,255,255,.7); color: var(--teal-dark); font-size: 12px; }
+    .logout-button:hover { border-color: #c7ddd4; background: #fff; box-shadow: none; }
+
+    .brand-mark {
+      display: grid;
+      width: 38px;
+      height: 38px;
+      place-items: center;
+      border-radius: 12px;
+      background: var(--teal);
+      color: #fff;
+      box-shadow: 0 6px 14px rgba(22, 124, 114, 0.2);
+      font-size: 18px;
+      letter-spacing: 0;
+    }
+    .workspace-brand { display: flex; align-items: center; gap: 12px; }
+
+    .intro { margin-bottom: 30px; }
+    .eyebrow {
+      margin: 0 0 8px;
+      color: var(--teal);
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+    }
+    h1 {
+      margin: 0;
+      font-size: clamp(32px, 5vw, 46px);
+      font-weight: 800;
+      letter-spacing: -0.055em;
+      line-height: 1.1;
+    }
+    .intro-copy {
+      max-width: 560px;
+      margin: 13px 0 0;
+      color: var(--muted);
+      font-size: 16px;
+    }
+
+    .area-tabs {
+      display: flex;
+      gap: 7px;
+      margin: 0 0 20px;
+      padding: 5px 0 7px;
+      overflow-x: auto;
+      scrollbar-width: thin;
+    }
+    .area-tab {
+      flex: 0 0 auto;
+      padding: 9px 14px;
+      border: 1px solid transparent;
+      border-radius: 999px;
+      color: #607276;
+      font-size: 13px;
+      font-weight: 700;
+      text-decoration: none;
+      transition: background 140ms ease, color 140ms ease, border-color 140ms ease;
+    }
+    .area-tab:hover { border-color: #dce8e2; background: rgba(255, 255, 255, 0.65); color: var(--ink); }
+    .area-tab[aria-current="page"] {
+      border-color: #d5e8e1;
+      background: #e7f2ed;
+      color: var(--teal-dark);
+    }
+    .area-tab:focus-visible { outline: 3px solid rgba(22, 124, 114, 0.3); outline-offset: 2px; }
+
+    .panel {
+      border: 1px solid rgba(223, 232, 227, 0.9);
+      border-radius: 20px;
+      background: var(--surface);
+      box-shadow: 0 14px 40px rgba(35, 57, 55, 0.055);
+    }
+
+    .add-panel { padding: 24px; }
+    .section-heading {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 18px;
+    }
+    h2 {
+      margin: 0;
+      font-size: 19px;
+      font-weight: 700;
+      letter-spacing: -0.025em;
+    }
+    .section-note { margin: 4px 0 0; color: var(--muted); font-size: 13px; }
+
+    .problem-form {
+      display: grid;
+      grid-template-columns: minmax(180px, 1.7fr) minmax(140px, 1fr) minmax(120px, 0.8fr) auto;
+      align-items: end;
+      gap: 12px;
+    }
+    .field { display: grid; gap: 7px; }
+    .field label {
+      color: #51666b;
+      font-size: 12px;
+      font-weight: 700;
+    }
+    input[type="text"], select, textarea {
+      width: 100%;
+      min-height: 44px;
+      padding: 0 13px;
+      border: 1px solid #dce5e1;
+      border-radius: 10px;
+      outline: none;
+      background: #fff;
+      color: var(--ink);
+      font: inherit;
+      transition: border-color 140ms ease, box-shadow 140ms ease;
+    }
+    textarea { min-height: 76px; padding-top: 10px; padding-bottom: 10px; resize: vertical; }
+    input[type="text"]::placeholder { color: #98a5a5; }
+    input[type="text"]:focus, select:focus, textarea:focus {
+      border-color: #51a79d;
+      box-shadow: 0 0 0 3px rgba(22, 124, 114, 0.13);
+    }
+    .description-field { grid-column: 1 / -1; }
+    .revise-option {
+      display: flex;
+      min-height: 44px;
+      align-items: center;
+      gap: 9px;
+      color: #506368;
+      font-size: 13px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    input[type="checkbox"] {
+      width: 17px;
+      height: 17px;
+      margin: 0;
+      accent-color: var(--teal);
+    }
+    button {
+      min-height: 44px;
+      padding: 0 14px;
+      border: 0;
+      border-radius: 10px;
+      background: var(--teal);
+      color: #fff;
+      cursor: pointer;
+      font: inherit;
+      font-size: 14px;
+      font-weight: 700;
+      white-space: nowrap;
+      transition: background 140ms ease, transform 140ms ease, box-shadow 140ms ease;
+    }
+    button:hover { background: var(--teal-dark); box-shadow: 0 5px 12px rgba(22, 124, 114, 0.18); }
+    button:active { transform: translateY(1px); }
+    button:focus-visible { outline: 3px solid rgba(22, 124, 114, 0.3); outline-offset: 3px; }
+
+    .content-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.5fr);
+      gap: 18px;
+      margin-top: 20px;
+    }
+    .data-panel { min-width: 0; padding: 22px; }
+    .table-wrap { width: 100%; overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; text-align: left; }
+    th {
+      padding: 11px 9px;
+      border-bottom: 1px solid var(--line);
+      color: #839092;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+    td {
+      padding: 13px 9px;
+      border-bottom: 1px solid #edf1ef;
+      color: #526469;
+      font-size: 13px;
+    }
+    tbody tr:last-child td { border-bottom: 0; }
+    td:first-child { color: var(--ink); font-weight: 600; }
+    .problem-table { min-width: 0; }
+    .problem-table th:first-child { width: 45%; }
+    .problem-title { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: #fff1dc;
+      color: #966018;
+      font-size: 11px;
+      font-weight: 700;
+    }
+    .form-actions {
+      display: flex;
+      min-height: 44px;
+      align-items: center;
+      gap: 8px;
+    }
+    .delete-button {
+      min-height: 32px;
+      padding: 0 11px;
+      border: 1px solid #e8dada;
+      background: #fff;
+      color: #985b5b;
+      font-size: 12px;
+    }
+    .delete-button:hover { border-color: #d7aaaa; background: #fff7f6; box-shadow: none; }
+    .row-actions { display: flex; align-items: center; gap: 8px; }
+    .solution-link {
+      color: var(--teal-dark);
+      font-size: 12px;
+      font-weight: 700;
+      text-decoration: none;
+      white-space: nowrap;
+    }
+    .solution-link:hover { text-decoration: underline; }
+    .empty-state {
+      padding: 23px 10px;
+      color: var(--muted);
+      font-size: 13px;
+      text-align: center;
+    }
+    .visually-hidden {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    @media (max-width: 760px) {
+      body { padding: 30px 16px 44px; }
+      .topline { margin-bottom: 36px; }
+      .problem-form { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .title-field { grid-column: 1 / -1; }
+      .content-grid { grid-template-columns: 1fr; }
+      .form-actions { grid-column: 1 / -1; }
+    }
+    @media (max-width: 460px) {
+      .add-panel, .data-panel { padding: 18px; }
+      .problem-form { grid-template-columns: 1fr; }
+      .title-field { grid-column: auto; }
+      .revise-option { min-height: 30px; }
+      .form-actions { grid-column: auto; justify-content: space-between; }
+      .problem-form button { flex: 1; }
+      .problem-table { min-width: 390px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { scroll-behavior: auto !important; transition-duration: 0.01ms !important; }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <div class="topline">
+      <span class="workspace-brand"><span class="brand-mark" aria-hidden="true">✓</span><span>Study workspace</span></span>
+      <div class="account">
+        <span>{{ user.name }} <span class="username">@{{ user.username }}</span></span>
+        <form method="post" action="{{ url_for('logout') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button class="logout-button" type="submit">Log out</button>
+        </form>
+      </div>
+    </div>
+
+    <header class="intro">
+      <p class="eyebrow">Build skills for your next opportunity</p>
+      <h1>Placement Prep Tracker</h1>
+      <p class="intro-copy">Track coding, aptitude, communication, and core subject practice in one place.</p>
+    </header>
+
+    <nav class="area-tabs" aria-label="Placement prep areas">
+      {% for area_name in areas %}
+      <a class="area-tab" href="{{ url_for('home', area=area_name) }}"
+         {% if area_name == area %}aria-current="page"{% endif %}>{{ area_name }}</a>
+      {% endfor %}
+    </nav>
+
+    <section class="panel add-panel" aria-labelledby="add-heading">
+      <div class="section-heading">
+        <div>
+          <h2 id="add-heading">Add to {{ area }}</h2>
+          <p class="section-note">This practice list is kept separate from your other areas.</p>
+        </div>
+      </div>
+      <form class="problem-form" method="post" action="{{ url_for('add') }}" novalidate>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="area" value="{{ area }}">
+        <div class="field title-field">
+          <label for="problem-title">Practice item</label>
+          <input id="problem-title" type="text" name="title" maxlength="200"
+                 value="{{ form_values.get('title', '') }}"
+                 placeholder="e.g. topic, question or activity" required>
+        </div>
+        <div class="field">
+          <label for="problem-topic">Topic</label>
+          <select id="problem-topic" name="topic">{% for t in topics %}<option {% if form_values.get('topic') == t %}selected{% endif %}>{{ t }}</option>{% endfor %}</select>
+        </div>
+        <div class="field">
+          <label for="problem-level">Difficulty</label>
+          <select id="problem-level" name="level">{% for l in levels %}<option {% if form_values.get('level') == l %}selected{% endif %}>{{ l }}</option>{% endfor %}</select>
+        </div>
+        <div class="form-actions">
+          <label class="revise-option"><input type="checkbox" name="revise" {% if form_values.get('revise') %}checked{% endif %}> Needs review</label>
+          <button type="submit">Add problem</button>
+        </div>
+        <div class="field description-field">
+          <label for="problem-description">Problem details (optional)</label>
+          <textarea id="problem-description" name="description" rows="2" maxlength="4000"
+                    placeholder="Paste the question or add context for the AI solution.">{{ form_values.get('description', '') }}</textarea>
+        </div>
+      </form>
+    </section>
+
+    <div class="content-grid">
+      <section class="panel data-panel" aria-labelledby="weak-heading">
+        <div class="section-heading">
+          <div>
+            <h2 id="weak-heading">Topic progress</h2>
+            <p class="section-note">Topics in {{ area }} that need more review.</p>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th scope="col">Topic</th><th scope="col">Solved</th><th scope="col">Review</th></tr></thead>
+            <tbody>
+              {% for s in summary %}
+              <tr><td>{{ s.topic }}</td><td>{{ s.total }}</td><td>{{ s.weak or 0 }}</td></tr>
+              {% else %}
+              <tr><td class="empty-state" colspan="3">Your topic summary will show up here.</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="panel data-panel" aria-labelledby="problems-heading">
+        <div class="section-heading">
+          <div>
+            <h2 id="problems-heading">{{ area }} practice</h2>
+            <p class="section-note">Your practice items for this area.</p>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table class="problem-table">
+            <thead><tr><th scope="col">Practice item</th><th scope="col">Topic</th><th scope="col">Level</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
+            <tbody>
+              {% for p in problems %}
+              <tr>
+                <td><span class="problem-title">{{ p.title }}{% if p.revise %}<span class="badge">Review</span>{% endif %}</span></td>
+                <td>{{ p.topic }}</td>
+                <td>{{ p.level }}</td>
+                <td>
+                  <div class="row-actions">
+                    <a class="solution-link" href="{{ url_for('solution', problem_id=p.id) }}">Solution plan</a>
+                    <form method="post" action="{{ url_for('delete', problem_id=p.id, area=area) }}">
+                      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                      <button class="delete-button" type="submit" aria-label="Delete {{ p.title }}">Delete</button>
+                    </form>
+                  </div>
+                </td>
+              </tr>
+              {% else %}
+              <tr><td class="empty-state" colspan="4">No practice items in {{ area }} yet. Add one above.</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </main>
+  {% include "_notifications.html" %}
+</body>
+</html>

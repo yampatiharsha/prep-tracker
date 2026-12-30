@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f7f4">
+  <title>{% if mode == "register" %}Create account{% elif mode == "resend" %}Resend verification{% else %}Log in{% endif %} - Placement Prep Tracker</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      font-family: "DM Sans", "Segoe UI", sans-serif;
+      color: #172b35;
+      background: #f5f7f4;
+      --ink: #172b35;
+      --muted: #6b7b7f;
+      --teal: #167c72;
+      --teal-dark: #11675f;
+    }
+    * { box-sizing: border-box; }
+    body {
+      display: grid;
+      min-width: 320px;
+      min-height: 100vh;
+      margin: 0;
+      padding: 24px;
+      place-items: center;
+      background:
+        radial-gradient(ellipse at 12% 0%, rgba(196, 226, 214, 0.58), transparent 34rem),
+        radial-gradient(ellipse at 100% 34%, rgba(232, 224, 201, 0.42), transparent 32rem),
+        #f5f7f4;
+      font-size: 15px;
+      line-height: 1.5;
+    }
+    .card {
+      width: min(100%, 440px);
+      padding: 32px;
+      border: 1px solid rgba(223, 232, 227, 0.9);
+      border-radius: 20px;
+      background: rgba(255, 255, 255, 0.94);
+      box-shadow: 0 14px 40px rgba(35, 57, 55, 0.07);
+    }
+    .brand { display: flex; align-items: center; gap: 11px; color: #4c6667; font-size: 12px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; }
+    .brand-mark { display: grid; width: 36px; height: 36px; place-items: center; border-radius: 11px; background: var(--teal); color: #fff; font-size: 17px; }
+    .eyebrow { margin: 28px 0 7px; color: var(--teal); font-size: 12px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; }
+    h1 { margin: 0; font-size: 30px; letter-spacing: -.05em; line-height: 1.2; }
+    .intro { margin: 9px 0 24px; color: var(--muted); font-size: 14px; }
+    .fields { display: grid; gap: 16px; }
+    .field { display: grid; gap: 7px; }
+    label { color: #51666b; font-size: 12px; font-weight: 700; }
+    input {
+      width: 100%;
+      min-height: 46px;
+      padding: 0 13px;
+      border: 1px solid #dce5e1;
+      border-radius: 10px;
+      outline: none;
+      background: #fff;
+      color: var(--ink);
+      font: inherit;
+    }
+    input:focus { border-color: #51a79d; box-shadow: 0 0 0 3px rgba(22, 124, 114, .13); }
+    button {
+      width: 100%;
+      min-height: 46px;
+      margin-top: 4px;
+      border: 0;
+      border-radius: 10px;
+      background: var(--teal);
+      color: #fff;
+      cursor: pointer;
+      font: inherit;
+      font-weight: 700;
+    }
+    button:hover { background: var(--teal-dark); }
+    button:focus-visible { outline: 3px solid rgba(22, 124, 114, .3); outline-offset: 3px; }
+    .switch { margin: 20px 0 0; color: var(--muted); font-size: 13px; text-align: center; }
+    a { color: var(--teal-dark); font-weight: 700; }
+    @media (max-width: 480px) { body { padding: 16px; } .card { padding: 24px; } }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <div class="brand"><span class="brand-mark" aria-hidden="true">✓</span><span>Placement Prep Tracker</span></div>
+    {% if mode == "register" %}
+    <p class="eyebrow">Your own study space</p>
+    <h1>Create your account</h1>
+    <p class="intro">We’ll email a verification link. Verify your address to finish signup and access your account.</p>
+    {% elif mode == "resend" %}
+    <p class="eyebrow">Email verification</p>
+    <h1>Resend your link</h1>
+    <p class="intro">Enter your account email and we’ll send a fresh verification link.</p>
+    {% else %}
+    <p class="eyebrow">Welcome back</p>
+    <h1>Log in</h1>
+    <p class="intro">Continue your placement preparation with your username and password.</p>
+    {% endif %}
+
+    <form method="post"
+          action="{% if mode == 'resend' %}{{ url_for('resend_verification') }}{% else %}{{ url_for(mode) }}{% endif %}"
+          class="fields" novalidate>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      {% if mode == "register" %}
+      <div class="field">
+        <label for="name">Your name</label>
+        <input id="name" type="text" name="name" maxlength="80" autocomplete="name"
+               value="{{ name_value }}" required>
+      </div>
+      {% endif %}
+      <div class="field">
+        {% if mode == "resend" %}
+        <label for="email">Email</label>
+        <input id="email" type="email" name="email" maxlength="254" autocomplete="email"
+               value="{{ email_value }}" required>
+        {% else %}
+        <label for="username">
+          {% if mode == "register" %}Username (used to log in){% else %}Username{% endif %}
+        </label>
+        <input id="username" type="text" name="username" minlength="3" maxlength="30"
+               autocomplete="username" value="{{ username_value }}" required>
+        {% endif %}
+      </div>
+      {% if mode == "register" %}
+      <div class="field">
+        <label for="email">Email (for verification only)</label>
+        <input id="email" type="email" name="email" maxlength="254" autocomplete="email"
+               value="{{ email_value }}" required>
+      </div>
+      {% endif %}
+      {% if mode != "resend" %}
+      <div class="field">
+        <label for="password">Password{% if mode == "register" %} (8 characters minimum){% endif %}</label>
+        <input id="password" type="password" name="password"
+               autocomplete="{% if mode == 'register' %}new-password{% else %}current-password{% endif %}"
+               minlength="{% if mode == 'register' %}8{% else %}1{% endif %}" maxlength="128" required>
+      </div>
+      {% endif %}
+      <button type="submit">{% if mode == "register" %}Create account{% elif mode == "resend" %}Send verification email{% else %}Log in{% endif %}</button>
+    </form>
+    {% if mode == "register" %}
+    <p class="switch">Already have an account? <a href="{{ url_for('login') }}">Log in</a></p>
+    {% elif mode == "resend" %}
+    <p class="switch">Back to <a href="{{ url_for('login') }}">log in</a></p>
+    {% else %}
+    <p class="switch">New to the tracker? <a href="{{ url_for('register') }}">Create an account</a></p>
+    <p class="switch">Need a verification link? <a href="{{ url_for('resend_verification') }}">Resend it</a></p>
+    <p class="switch">For older accounts, your username is based on the part of your email before @.</p>
+    {% endif %}
+  </main>
+  {% include "_notifications.html" %}
+</body>
+</html>

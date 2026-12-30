@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f7f4">
+  <title>Solution plan - {{ problem.title }}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      font-family: "DM Sans", "Segoe UI", sans-serif;
+      color: #172b35;
+      background: #f5f7f4;
+      --ink: #172b35;
+      --muted: #6b7b7f;
+      --line: #e5ebe8;
+      --teal: #167c72;
+      --teal-dark: #11675f;
+    }
+    * { box-sizing: border-box; }
+    body {
+      min-width: 320px;
+      min-height: 100vh;
+      margin: 0;
+      padding: 38px 24px 64px;
+      background:
+        radial-gradient(ellipse at 12% 0%, rgba(196, 226, 214, 0.58), transparent 34rem),
+        radial-gradient(ellipse at 100% 34%, rgba(232, 224, 201, 0.42), transparent 32rem),
+        #f5f7f4;
+      color: var(--ink);
+      font-size: 15px;
+      line-height: 1.55;
+    }
+    .page { width: min(100%, 900px); margin: 0 auto; }
+    .back-link {
+      display: inline-flex;
+      margin-bottom: 30px;
+      color: var(--teal-dark);
+      font-size: 13px;
+      font-weight: 700;
+      text-decoration: none;
+    }
+    .back-link:hover { text-decoration: underline; }
+    .eyebrow {
+      margin: 0 0 8px;
+      color: var(--teal);
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+    }
+    h1 { margin: 0; font-size: clamp(29px, 5vw, 40px); letter-spacing: -0.05em; line-height: 1.15; }
+    h2 { margin: 0; font-size: 19px; letter-spacing: -0.025em; }
+    h3 { margin: 0 0 8px; font-size: 15px; }
+    .intro-copy { margin: 10px 0 20px; color: var(--muted); }
+    .meta { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 24px; }
+    .chip {
+      padding: 5px 10px;
+      border: 1px solid #dfe9e4;
+      border-radius: 999px;
+      background: rgba(255,255,255,.7);
+      color: #52666a;
+      font-size: 12px;
+      font-weight: 700;
+    }
+    .panel {
+      margin-top: 16px;
+      padding: 24px;
+      border: 1px solid rgba(223, 232, 227, 0.9);
+      border-radius: 20px;
+      background: rgba(255,255,255,.92);
+      box-shadow: 0 14px 40px rgba(35,57,55,.055);
+    }
+    .panel-note { margin: 5px 0 18px; color: var(--muted); font-size: 13px; }
+    .form-grid { display: grid; grid-template-columns: 1fr 1fr auto; align-items: end; gap: 14px; }
+    .field { display: grid; gap: 7px; }
+    .field label { color: #51666b; font-size: 12px; font-weight: 700; }
+    input, textarea {
+      width: 100%;
+      min-height: 44px;
+      padding: 0 12px;
+      border: 1px solid #dce5e1;
+      border-radius: 10px;
+      outline: none;
+      background: #fff;
+      color: var(--ink);
+      font: inherit;
+    }
+    textarea { min-height: 96px; padding-top: 10px; padding-bottom: 10px; resize: vertical; }
+    input:focus, textarea:focus { border-color: #51a79d; box-shadow: 0 0 0 3px rgba(22,124,114,.13); }
+    .description-field { grid-column: 1 / -1; }
+    button {
+      min-height: 44px;
+      padding: 0 16px;
+      border: 0;
+      border-radius: 10px;
+      background: var(--teal);
+      color: #fff;
+      cursor: pointer;
+      font: inherit;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    button:hover { background: var(--teal-dark); }
+    button:focus-visible { outline: 3px solid rgba(22,124,114,.3); outline-offset: 3px; }
+    .hint { margin: 12px 0 0; color: var(--muted); font-size: 12px; }
+    .notice, .error {
+      margin-top: 15px;
+      padding: 12px 14px;
+      border-radius: 10px;
+      font-size: 13px;
+    }
+    .notice { border: 1px solid #e8e4d6; background: #fffaf0; color: #75633e; }
+    .solution-copy {
+      margin: 0;
+      color: #42575d;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+    .complexity { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 18px; }
+    .complexity-item { padding: 14px; border: 1px solid var(--line); border-radius: 12px; }
+    .complexity-item p { margin: 4px 0 0; color: #52666a; font-size: 13px; }
+    .table-wrap { width: 100%; overflow-x: auto; }
+    table { width: 100%; min-width: 560px; border-collapse: collapse; text-align: left; }
+    th {
+      padding: 11px 9px;
+      border-bottom: 1px solid var(--line);
+      color: #839092;
+      font-size: 11px;
+      letter-spacing: .08em;
+      text-transform: uppercase;
+    }
+    td { padding: 13px 9px; border-bottom: 1px solid #edf1ef; color: #526469; font-size: 13px; vertical-align: top; }
+    tbody tr:last-child td { border-bottom: 0; }
+    td:first-child { color: var(--ink); font-weight: 700; white-space: nowrap; }
+    .minutes { white-space: nowrap; color: var(--ink); font-weight: 700; }
+    .break-note { display: block; min-width: 150px; margin-top: 3px; color: var(--muted); font-size: 12px; white-space: normal; }
+    .disclaimer { margin: 15px 0 0; color: var(--muted); font-size: 12px; }
+    @media (max-width: 680px) {
+      body { padding: 26px 16px 44px; }
+      .form-grid { grid-template-columns: 1fr 1fr; }
+      .form-grid button { grid-column: 1 / -1; }
+    }
+    @media (max-width: 440px) {
+      .panel { padding: 18px; }
+      .form-grid, .complexity { grid-template-columns: 1fr; }
+      .form-grid button { grid-column: auto; }
+      button { width: 100%; }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <a class="back-link" href="{{ url_for('home', area=problem.area) }}">← Back to {{ problem.area }}</a>
+    <header>
+      <p class="eyebrow">Solution workshop</p>
+      <h1>{{ problem.title }}</h1>
+      <p class="intro-copy">Generate an AI-assisted solution and a study timetable tailored to your target date.</p>
+      <div class="meta">
+        <span class="chip">{{ problem.area }}</span>
+        <span class="chip">{{ problem.topic }}</span>
+        <span class="chip">{{ problem.level }}</span>
+      </div>
+    </header>
+
+    <section class="panel" aria-labelledby="plan-heading">
+      <h2 id="plan-heading">Set your time limit</h2>
+      <p class="panel-note">Choose when you want to be ready and how many study minutes you can spend each day.</p>
+      <form method="post" class="form-grid" novalidate>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="field description-field">
+          <label for="problem-details">Problem statement or context (optional)</label>
+          <textarea id="problem-details" name="description" rows="3" maxlength="4000"
+                    placeholder="Paste the full question or add any details the AI should use.">{{ description_value }}</textarea>
+        </div>
+        <div class="field">
+          <label for="target-date">Target date</label>
+          <input id="target-date" type="date" name="target_date" min="{{ today }}"
+                 max="{{ latest_date }}" value="{{ target_date_value }}" required>
+        </div>
+        <div class="field">
+          <label for="daily-minutes">Study time per day (minutes)</label>
+          <input id="daily-minutes" type="number" name="daily_minutes" min="5" max="480"
+                 value="{{ daily_minutes_value }}" required>
+        </div>
+        <button type="submit">Generate solution &amp; plan</button>
+      </form>
+      <p class="hint">Study minutes exclude breaks. Plans are daily for deadlines within 30 days and weekly for longer timelines.</p>
+      <p class="hint">Generating a plan sends this item's title, details, topic, and difficulty to OpenAI. Avoid adding sensitive information.</p>
+      {% if not ai_configured %}
+      <div class="notice">AI is not configured yet. Set <code>OPENAI_API_KEY</code> in your local environment and restart the app. The key is not stored in the tracker.</div>
+      {% endif %}
+    </section>
+
+    {% if solution %}
+    <section class="panel" aria-labelledby="solution-heading">
+      <p class="eyebrow">AI-generated guidance</p>
+      <h2 id="solution-heading">Suggested solution</h2>
+      <p class="panel-note">Plan for {{ solution.target_date }} with {{ solution.daily_minutes }} study minutes available per day.</p>
+      <div class="solution-copy">{{ solution.solution }}</div>
+      <div class="complexity">
+        <div class="complexity-item">
+          <h3>Approach</h3>
+          <p class="solution-copy">{{ solution.approach }}</p>
+        </div>
+        <div class="complexity-item">
+          <h3>Complexity</h3>
+          <p>Time: {{ solution.time_complexity }}</p>
+          <p>Space: {{ solution.space_complexity }}</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel" aria-labelledby="schedule-heading">
+      <h2 id="schedule-heading">Study timetable</h2>
+      <p class="panel-note">Study estimates fit within your daily minutes; break estimates are additional.</p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th scope="col">Period</th><th scope="col">Focus</th><th scope="col">Study time</th><th scope="col">Breaks</th></tr>
+          </thead>
+          <tbody>
+            {% for entry in solution.schedule %}
+            <tr>
+              <td>{{ entry.period }}</td>
+              <td>{{ entry.focus }}</td>
+              <td class="minutes">{{ entry.study_minutes }} min/day</td>
+              <td>{{ entry.break_minutes }} min/day<span class="break-note">{{ entry.break_pattern }}</span></td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <p class="panel-note"><strong>Break guidance:</strong> {{ solution.break_guidance }}</p>
+      <p class="disclaimer">AI-generated suggestions can be inaccurate. Review coding solutions and important facts before relying on them.</p>
+    </section>
+    {% endif %}
+  </main>
+  {% include "_notifications.html" %}
+</body>
+</html>

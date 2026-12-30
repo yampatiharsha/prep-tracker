@@ -1,0 +1,69 @@
+{% with notifications = get_flashed_messages(with_categories=true) %}
+{% if notifications %}
+<style>
+  .site-notifications {
+    position: fixed;
+    z-index: 1000;
+    top: 18px;
+    right: 18px;
+    display: grid;
+    width: min(390px, calc(100vw - 36px));
+    gap: 10px;
+  }
+  .site-notification {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 14px;
+    padding: 14px 15px;
+    border: 1px solid #dce8e2;
+    border-radius: 12px;
+    background: #fff;
+    box-shadow: 0 12px 32px rgba(23, 43, 53, .16);
+    color: #24434a;
+    font-size: 13px;
+    animation: notification-enter 180ms ease-out;
+  }
+  .site-notification-error { border-color: #efd6d2; background: #fff8f6; color: #8d4037; }
+  .site-notification-success { border-color: #d4e9df; background: #f5fbf7; color: #11675f; }
+  .site-notification-dismiss {
+    flex: 0 0 auto;
+    padding: 0 3px;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+    font: inherit;
+    font-size: 19px;
+    line-height: 1;
+  }
+  .site-notification-dismiss:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+  @keyframes notification-enter {
+    from { opacity: 0; transform: translateY(-8px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  @media (max-width: 480px) {
+    .site-notifications { top: 10px; right: 10px; width: calc(100vw - 20px); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .site-notification { animation: none; }
+  }
+</style>
+<aside class="site-notifications" aria-label="Notifications">
+  {% for category, message in notifications %}
+  <div class="site-notification site-notification-{{ category }}"
+       role="{% if category == 'error' %}alert{% else %}status{% endif %}">
+    <span>{{ message }}</span>
+    <button class="site-notification-dismiss" type="button" aria-label="Dismiss notification">&times;</button>
+  </div>
+  {% endfor %}
+</aside>
+<script>
+  document.querySelectorAll(".site-notification-dismiss").forEach(function (button) {
+    button.addEventListener("click", function () {
+      button.closest(".site-notification").remove();
+    });
+  });
+</script>
+{% endif %}
+{% endwith %}

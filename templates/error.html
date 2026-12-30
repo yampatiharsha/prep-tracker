@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f7f4">
+  <title>Error {{ status_code }} - Placement Prep Tracker</title>
+  <style>
+    :root { font-family: "DM Sans", "Segoe UI", sans-serif; color: #172b35; background: #f5f7f4; }
+    * { box-sizing: border-box; }
+    body {
+      display: grid;
+      min-width: 320px;
+      min-height: 100vh;
+      margin: 0;
+      padding: 24px;
+      place-items: center;
+      background: radial-gradient(ellipse at 12% 0%, rgba(196, 226, 214, .58), transparent 34rem), #f5f7f4;
+    }
+    main {
+      width: min(100%, 520px);
+      padding: 32px;
+      border: 1px solid #dfe8e3;
+      border-radius: 20px;
+      background: rgba(255,255,255,.94);
+      box-shadow: 0 14px 40px rgba(35,57,55,.07);
+    }
+    p { color: #6b7b7f; line-height: 1.6; }
+    .code { margin: 0 0 8px; color: #167c72; font-size: 12px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; }
+    h1 { margin: 0; font-size: clamp(26px, 5vw, 36px); letter-spacing: -.05em; }
+    a { color: #11675f; font-weight: 700; }
+  </style>
+</head>
+<body>
+  <main>
+    <p class="code">Error {{ status_code }}</p>
+    <h1>We couldn't complete that request</h1>
+    <p>{{ message }}</p>
+    <a href="{{ url_for('home') if g.user else url_for('login') }}">Return to the tracker</a>
+  </main>
+  {% include "_notifications.html" %}
+</body>
+</html>

@@ -1,22 +1,15 @@
 import json
-import hashlib
 import hmac
 import math
 import os
 import re
 import secrets
-import smtplib
 import sqlite3
-import ssl
-import time
 import urllib.error
 import urllib.request
 from datetime import date
-from email.message import EmailMessage
-from email.utils import formataddr
 from functools import wraps
 from pathlib import Path
-from urllib.parse import urlsplit
 
 from flask import Flask, abort, flash, g, redirect, render_template, request, session, url_for
 from werkzeug.exceptions import HTTPException
@@ -67,10 +60,6 @@ query("""CREATE TABLE IF NOT EXISTS users (
 )""")
 
 user_columns = {column["name"] for column in query("PRAGMA table_info(users)")}
-if "email_verified_at" not in user_columns:
-    query("ALTER TABLE users ADD COLUMN email_verified_at INTEGER")
-    query("UPDATE users SET email_verified_at = ? WHERE email_verified_at IS NULL",
-          (int(time.time()),))
 if "username" not in user_columns:
     query("ALTER TABLE users ADD COLUMN username TEXT")
 
@@ -97,21 +86,6 @@ query(
     "CREATE UNIQUE INDEX IF NOT EXISTS users_username_unique "
     "ON users(username COLLATE NOCASE)"
 )
-
-query("""CREATE TABLE IF NOT EXISTS email_verification_tokens (
-    user_id INTEGER PRIMARY KEY REFERENCES users(id),
-    token_hash TEXT NOT NULL UNIQUE,
-    expires_at INTEGER NOT NULL,
-    sent_at INTEGER NOT NULL DEFAULT 0
-)""")
-verification_token_columns = {
-    column["name"] for column in query("PRAGMA table_info(email_verification_tokens)")
-}
-if "sent_at" not in verification_token_columns:
-    query(
-        "ALTER TABLE email_verification_tokens "
-        "ADD COLUMN sent_at INTEGER NOT NULL DEFAULT 0"
-    )
 
 query("""CREATE TABLE IF NOT EXISTS app_settings (
     name TEXT PRIMARY KEY,
@@ -152,134 +126,6 @@ app.config.update(
     SESSION_COOKIE_SAMESITE="Lax",
     SESSION_COOKIE_SECURE=os.environ.get("FLASK_COOKIE_SECURE") == "1",
 )
-
-
-class EmailDeliveryError(Exception):
-    pass
-
-
-def smtp_configuration():
-    host = os.environ.get("SMTP_HOST", "").strip()
-    username = os.environ.get("SMTP_USERNAME", "").strip()
-    password = os.environ.get("SMTP_PASSWORD", "")
-    sender = os.environ.get("SMTP_FROM", "").strip() or username
-    if not host or not sender:
-        raise EmailDeliveryError(
-            "Email sending is not configured. Set SMTP_HOST and SMTP_FROM "
-            "(and SMTP_USERNAME/SMTP_PASSWORD if your provider requires them), "
-            "then restart the app."
-        )
-    if username and not password:
-        raise EmailDeliveryError(
-            "SMTP_PASSWORD is missing. Set it in the app environment and restart."
-        )
-    if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", sender):
-        raise EmailDeliveryError("SMTP_FROM must be a valid sender email address.")
-    try:
-        port = int(os.environ.get("SMTP_PORT", "587"))
-    except ValueError as error:
-        raise EmailDeliveryError("SMTP_PORT must be a valid port number.") from error
-    if not 1 <= port <= 65535:
-        raise EmailDeliveryError("SMTP_PORT must be between 1 and 65535.")
-    base_url = os.environ.get("APP_BASE_URL", "").strip().rstrip("/")
-    try:
-        parsed_url = urlsplit(base_url)
-        hostname = parsed_url.hostname
-    except ValueError as error:
-        raise EmailDeliveryError("APP_BASE_URL must be a valid absolute URL.") from error
-    if (parsed_url.scheme not in ("http", "https") or not parsed_url.netloc
-            or not hostname or parsed_url.username or parsed_url.password
-            or parsed_url.path not in ("", "/") or parsed_url.query or parsed_url.fragment):
-        raise EmailDeliveryError(
-            "Set APP_BASE_URL to the app's absolute public HTTP or HTTPS URL, "
-            "then restart."
-        )
-    if (parsed_url.scheme == "http"
-            and hostname.lower() not in ("localhost", "127.0.0.1", "::1")):
-        raise EmailDeliveryError("Use HTTPS in APP_BASE_URL for public deployments.")
-    return {
-        "host": host,
-        "port": port,
-        "username": username,
-        "password": password,
-        "sender": sender,
-        "use_ssl": os.environ.get("SMTP_USE_SSL") == "1",
-        "base_url": base_url,
-    }
-
-
-def send_verification_email(user):
-    config = smtp_configuration()
-    now = int(time.time())
-    recent_tokens = query(
-        "SELECT sent_at FROM email_verification_tokens WHERE user_id = ?",
-        (user["id"],),
-    )
-    if recent_tokens and recent_tokens[0]["sent_at"] > now - 60:
-        raise EmailDeliveryError(
-            "A verification email was sent recently. Wait one minute before requesting another."
-        )
-    raw_token = secrets.token_urlsafe(32)
-    token_hash = hashlib.sha256(raw_token.encode("utf-8")).hexdigest()
-    expires_at = now + 24 * 60 * 60
-    con = sqlite3.connect(DB)
-    try:
-        with con:
-            con.execute(
-                "INSERT OR REPLACE INTO email_verification_tokens "
-                "(user_id, token_hash, expires_at, sent_at) VALUES (?, ?, ?, 0)",
-                (user["id"], token_hash, expires_at),
-            )
-    finally:
-        con.close()
-
-    verification_url = config["base_url"] + url_for("verify_email", token=raw_token)
-    message = EmailMessage()
-    message["Subject"] = "Verify your Placement Prep Tracker email"
-    message["From"] = formataddr(("Placement Prep Tracker", config["sender"]))
-    message["To"] = user["email"]
-    message.set_content(
-        f"Hi {user['name']},\n\n"
-        "Please verify your email address by opening this link:\n"
-        f"{verification_url}\n\n"
-        "This link expires in 24 hours and can only be used once. "
-        "If you did not create this account, you can ignore this email.\n"
-    )
-    try:
-        if config["use_ssl"]:
-            with smtplib.SMTP_SSL(
-                config["host"], config["port"], timeout=15,
-                context=ssl.create_default_context(),
-            ) as mailer:
-                if config["username"]:
-                    mailer.login(config["username"], config["password"])
-                mailer.send_message(message)
-        else:
-            with smtplib.SMTP(config["host"], config["port"], timeout=15) as mailer:
-                mailer.ehlo()
-                mailer.starttls(context=ssl.create_default_context())
-                mailer.ehlo()
-                if config["username"]:
-                    mailer.login(config["username"], config["password"])
-                mailer.send_message(message)
-    except (OSError, smtplib.SMTPException, ValueError) as error:
-        raise EmailDeliveryError(
-            "The verification email could not be sent. Check the SMTP settings and try again."
-        ) from error
-    query(
-        "UPDATE email_verification_tokens SET sent_at = ? "
-        "WHERE user_id = ? AND token_hash = ?",
-        (int(time.time()), user["id"], token_hash),
-    )
-
-
-def find_valid_verification_token(token, now=None):
-    token_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
-    return query(
-        "SELECT user_id FROM email_verification_tokens "
-        "WHERE token_hash = ? AND expires_at > ?",
-        (token_hash, int(time.time()) if now is None else now),
-    )
 
 
 @app.before_request
@@ -352,16 +198,10 @@ def login():
             users = query("SELECT * FROM users WHERE username = ?", (username_value,))
             if (users and len(password) <= 128
                     and check_password_hash(users[0]["password_hash"], password)):
-                if users[0]["email_verified_at"] is None:
-                    error = (
-                        "Verify your email before logging in. Check your inbox or "
-                        "request another verification email."
-                    )
-                else:
-                    session.clear()
-                    session["user_id"] = users[0]["id"]
-                    flash("You are logged in.", "success")
-                    return redirect(url_for("home"))
+                session.clear()
+                session["user_id"] = users[0]["id"]
+                flash("You are logged in.", "success")
+                return redirect(url_for("home"))
             else:
                 error = "Invalid username or password."
         flash(error, "error")
@@ -389,52 +229,29 @@ def register():
         elif not 8 <= len(password) <= 128:
             error = "Choose a password between 8 and 128 characters."
         else:
+            con = sqlite3.connect(DB)
             try:
-                smtp_configuration()
-            except EmailDeliveryError as delivery_error:
-                error = str(delivery_error)
+                with con:
+                    cursor = con.execute(
+                        "INSERT INTO users (name, username, email, password_hash) "
+                        "VALUES (?, ?, ?, ?)",
+                        (name_value, username_value, email_value,
+                         generate_password_hash(password)),
+                    )
+                    user_id = cursor.lastrowid
+                    con.execute(
+                        "UPDATE problems SET user_id = ? WHERE user_id IS NULL",
+                        (user_id,),
+                    )
+            except sqlite3.IntegrityError:
+                error = "That username or email is already in use."
             else:
-                con = sqlite3.connect(DB)
-                try:
-                    with con:
-                        cursor = con.execute(
-                            "INSERT INTO users "
-                            "(name, username, email, password_hash, email_verified_at) "
-                            "VALUES (?, ?, ?, ?, NULL)",
-                            (name_value, username_value, email_value,
-                             generate_password_hash(password)),
-                        )
-                        user_id = cursor.lastrowid
-                        con.execute(
-                            "UPDATE problems SET user_id = ? WHERE user_id IS NULL",
-                            (user_id,),
-                        )
-                except sqlite3.IntegrityError:
-                    error = (
-                        "That username or email is already in use. Log in or "
-                        "request a verification email if the account is unverified."
-                    )
-                else:
-                    try:
-                        send_verification_email({
-                            "id": user_id, "name": name_value, "email": email_value,
-                        })
-                    except EmailDeliveryError as delivery_error:
-                        flash(
-                            "Your account was created, but the verification email "
-                            f"could not be sent. {delivery_error}",
-                            "error",
-                        )
-                        return redirect(url_for("login"))
-                    session.clear()
-                    session["pending_verification_email"] = email_value
-                    flash(
-                        "Your account is almost ready. Verify your email to finish signup.",
-                        "success",
-                    )
-                    return redirect(url_for("verification_pending"))
-                finally:
-                    con.close()
+                session.clear()
+                session["user_id"] = user_id
+                flash("Your account is ready.", "success")
+                return redirect(url_for("home"))
+            finally:
+                con.close()
         if error:
             flash(error, "error")
     return render_template(
@@ -443,94 +260,12 @@ def register():
     )
 
 
-@app.get("/verification-pending")
-def verification_pending():
-    email_value = session.get("pending_verification_email")
-    if not email_value:
-        return redirect(url_for("register"))
-    return render_template("verification_pending.html", email_value=email_value)
-
-
 @app.route("/logout", methods=["POST"])
 @login_required
 def logout():
     session.clear()
     flash("You have logged out.", "success")
     return redirect(url_for("login"))
-
-
-@app.route("/resend-verification", methods=["GET", "POST"])
-def resend_verification():
-    email_value = session.get("pending_verification_email", "")
-    if request.method == "POST":
-        email_value = request.form.get("email", "").strip().lower()
-        if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email_value):
-            flash("Enter a valid email address.", "error")
-        else:
-            try:
-                smtp_configuration()
-            except EmailDeliveryError as delivery_error:
-                flash(str(delivery_error), "error")
-            else:
-                users = query(
-                    "SELECT id, name, email, email_verified_at FROM users WHERE email = ?",
-                    (email_value,),
-                )
-                if users and users[0]["email_verified_at"] is None:
-                    try:
-                        send_verification_email(users[0])
-                    except EmailDeliveryError as delivery_error:
-                        flash(str(delivery_error), "error")
-                    else:
-                        flash(
-                            "Verification email sent. Check your inbox and spam folder.",
-                            "success",
-                        )
-                else:
-                    flash(
-                        "If that address has an unverified account, a verification "
-                        "email has been sent.",
-                        "success",
-                    )
-    return render_template("auth.html", mode="resend", email_value=email_value)
-
-
-@app.route("/verify/<token>", methods=["GET", "POST"])
-def verify_email(token):
-    valid_tokens = find_valid_verification_token(token)
-    if not valid_tokens:
-        flash("This verification link is invalid or has expired.", "error")
-        return render_template("verify_email.html", valid=False), 400
-
-    if request.method == "POST":
-        token_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
-        con = sqlite3.connect(DB)
-        try:
-            with con:
-                token_rows = con.execute(
-                    "SELECT user_id FROM email_verification_tokens "
-                    "WHERE token_hash = ? AND expires_at > ?",
-                    (token_hash, int(time.time())),
-                ).fetchall()
-                if token_rows:
-                    con.execute(
-                        "UPDATE users SET email_verified_at = ? WHERE id = ?",
-                        (int(time.time()), token_rows[0][0]),
-                    )
-                    con.execute(
-                        "DELETE FROM email_verification_tokens WHERE user_id = ?",
-                        (token_rows[0][0],),
-                    )
-        finally:
-            con.close()
-        if not token_rows:
-            flash("This verification link is invalid or has expired.", "error")
-            return render_template("verify_email.html", valid=False), 400
-        session.pop("pending_verification_email", None)
-        flash("Your email is verified. You can now log in.", "success")
-        return redirect(url_for("login"))
-
-    return render_template("verify_email.html", valid=True, token=token)
 
 
 class SolutionGenerationError(Exception):

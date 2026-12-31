@@ -9,8 +9,9 @@ local filesystem is not persistent.
 1. Create a PostgreSQL database with a provider such as Neon or Supabase. Use
    the provider's pooled connection URL for serverless deployments.
 2. In Vercel, set the project root to the repository root and keep the Flask
-   framework preset. Vercel installs the packages in `requirements.txt` and
-   routes requests through `api/index.py`.
+   framework preset. Vercel detects the Flask `app` in the root `app.py` and
+   installs the packages in `requirements.txt`; no custom route rewrite is
+   needed.
 3. Add these environment variables for each environment you deploy:
    - `DATABASE_URL`: the PostgreSQL connection URL.
    - `FLASK_SECRET_KEY`: a stable, randomly generated secret. Generate one with

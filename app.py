@@ -4,19 +4,35 @@ import math
 import os
 import re
 import secrets
-import sqlite3
+import threading
 import urllib.error
 import urllib.request
 from datetime import date
 from functools import wraps
-from pathlib import Path
 
 from flask import Flask, abort, flash, g, redirect, render_template, request, session, url_for
 from werkzeug.exceptions import HTTPException
 from werkzeug.security import check_password_hash, generate_password_hash
 
+from database import (
+    DATABASE_URL,
+    INTEGRITY_ERRORS,
+    connection,
+    execute,
+    initialize_database,
+    query,
+)
+
 app = Flask(__name__)
-DB = Path(os.environ.get("TRACKER_DB", Path(__file__).with_name("tracker.db")))
+
+if os.environ.get("VERCEL") == "1" and not DATABASE_URL:
+    raise RuntimeError(
+        "DATABASE_URL is required on Vercel. Configure a hosted PostgreSQL database "
+        "in the project's Environment Variables."
+    )
+
+_database_initialized = False
+_database_init_lock = threading.Lock()
 
 AREA_TOPICS = {
     "Coding / DSA": ["Arrays", "Strings", "Linked List", "Stack and Queue", "Trees",
@@ -29,93 +45,25 @@ AREA_TOPICS = {
 LEVELS = ["Easy", "Medium", "Hard"]
 
 
-def query(sql, values=()):
-    """Run one SQL statement, save it, and return any rows."""
-    con = sqlite3.connect(DB)
-    con.row_factory = sqlite3.Row
-    with con:
-        rows = con.execute(sql, values).fetchall()
-    con.close()
-    return rows
-
-
-query("""CREATE TABLE IF NOT EXISTS problems (
-    id INTEGER PRIMARY KEY,
-    title TEXT NOT NULL,
-    topic TEXT NOT NULL,
-    level TEXT NOT NULL,
-    revise INTEGER NOT NULL,
-    area TEXT NOT NULL DEFAULT 'Coding / DSA',
-    target_date TEXT,
-    daily_minutes INTEGER NOT NULL DEFAULT 60,
-    solution_json TEXT,
-    description TEXT
-)""")
-
-query("""CREATE TABLE IF NOT EXISTS users (
-    id INTEGER PRIMARY KEY,
-    name TEXT NOT NULL,
-    email TEXT NOT NULL COLLATE NOCASE UNIQUE,
-    password_hash TEXT NOT NULL
-)""")
-
-user_columns = {column["name"] for column in query("PRAGMA table_info(users)")}
-if "username" not in user_columns:
-    query("ALTER TABLE users ADD COLUMN username TEXT")
-
-used_usernames = {
-    row["username"].lower()
-    for row in query("SELECT username FROM users WHERE username IS NOT NULL AND username != ''")
-}
-for account in query(
-    "SELECT id, email FROM users WHERE username IS NULL OR username = '' ORDER BY id"
-):
-    base_username = re.sub(r"[^a-z0-9_.-]", "", account["email"].split("@", 1)[0].lower())
-    base_username = base_username.strip("._-") or "student"
-    if len(base_username) < 3:
-        base_username = "student"
-    candidate = base_username[:30]
-    suffix = 2
-    while candidate.lower() in used_usernames:
-        suffix_text = f"_{suffix}"
-        candidate = f"{base_username[:30 - len(suffix_text)]}{suffix_text}"
-        suffix += 1
-    query("UPDATE users SET username = ? WHERE id = ?", (candidate, account["id"]))
-    used_usernames.add(candidate.lower())
-query(
-    "CREATE UNIQUE INDEX IF NOT EXISTS users_username_unique "
-    "ON users(username COLLATE NOCASE)"
-)
-
-query("""CREATE TABLE IF NOT EXISTS app_settings (
-    name TEXT PRIMARY KEY,
-    value TEXT NOT NULL
-)""")
-
-columns = {column["name"] for column in query("PRAGMA table_info(problems)")}
-if "area" not in columns:
-    query("ALTER TABLE problems ADD COLUMN area TEXT NOT NULL DEFAULT 'Coding / DSA'")
-if "target_date" not in columns:
-    query("ALTER TABLE problems ADD COLUMN target_date TEXT")
-if "daily_minutes" not in columns:
-    query("ALTER TABLE problems ADD COLUMN daily_minutes INTEGER NOT NULL DEFAULT 60")
-if "solution_json" not in columns:
-    query("ALTER TABLE problems ADD COLUMN solution_json TEXT")
-if "description" not in columns:
-    query("ALTER TABLE problems ADD COLUMN description TEXT")
-if "user_id" not in columns:
-    query("ALTER TABLE problems ADD COLUMN user_id INTEGER REFERENCES users(id)")
-query("CREATE INDEX IF NOT EXISTS problems_user_area ON problems(user_id, area)")
-
 app.secret_key = os.environ.get("FLASK_SECRET_KEY")
-if not app.secret_key:
+if DATABASE_URL and not app.secret_key:
+    raise RuntimeError(
+        "FLASK_SECRET_KEY is required when using a hosted database. "
+        "Add it to the project's Environment Variables."
+    )
+if not DATABASE_URL:
+    initialize_database()
+    _database_initialized = True
+
+if not app.secret_key and not DATABASE_URL:
     secret_key = query("SELECT value FROM app_settings WHERE name = 'flask_secret_key'")
     if secret_key:
         app.secret_key = secret_key[0]["value"]
     else:
         generated_key = secrets.token_hex(32)
         query(
-            "INSERT OR IGNORE INTO app_settings (name, value) VALUES (?, ?)",
+            "INSERT INTO app_settings (name, value) VALUES (?, ?) "
+            "ON CONFLICT(name) DO NOTHING",
             ("flask_secret_key", generated_key),
         )
         app.secret_key = query(
@@ -124,12 +72,26 @@ if not app.secret_key:
 app.config.update(
     SESSION_COOKIE_HTTPONLY=True,
     SESSION_COOKIE_SAMESITE="Lax",
-    SESSION_COOKIE_SECURE=os.environ.get("FLASK_COOKIE_SECURE") == "1",
+    SESSION_COOKIE_SECURE=(
+        os.environ.get("FLASK_COOKIE_SECURE") == "1"
+        or os.environ.get("VERCEL") == "1"
+    ),
 )
+
+
+def ensure_database_initialized():
+    global _database_initialized
+    if _database_initialized:
+        return
+    with _database_init_lock:
+        if not _database_initialized:
+            initialize_database()
+            _database_initialized = True
 
 
 @app.before_request
 def load_user_and_check_csrf():
+    ensure_database_initialized()
     user_id = session.get("user_id")
     g.user = None
     if isinstance(user_id, int):
@@ -229,29 +191,28 @@ def register():
         elif not 8 <= len(password) <= 128:
             error = "Choose a password between 8 and 128 characters."
         else:
-            con = sqlite3.connect(DB)
             try:
-                with con:
-                    cursor = con.execute(
+                with connection() as con:
+                    cursor = execute(
+                        con,
                         "INSERT INTO users (name, username, email, password_hash) "
-                        "VALUES (?, ?, ?, ?)",
+                        "VALUES (?, ?, ?, ?) RETURNING id",
                         (name_value, username_value, email_value,
                          generate_password_hash(password)),
                     )
-                    user_id = cursor.lastrowid
-                    con.execute(
+                    user_id = cursor.fetchone()["id"]
+                    execute(
+                        con,
                         "UPDATE problems SET user_id = ? WHERE user_id IS NULL",
                         (user_id,),
                     )
-            except sqlite3.IntegrityError:
+            except INTEGRITY_ERRORS:
                 error = "That username or email is already in use."
             else:
                 session.clear()
                 session["user_id"] = user_id
                 flash("Your account is ready.", "success")
                 return redirect(url_for("home"))
-            finally:
-                con.close()
         if error:
             flash(error, "error")
     return render_template(
